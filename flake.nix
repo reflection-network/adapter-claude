@@ -27,6 +27,7 @@
             entrypoint = pkgs.writeShellScript "entrypoint" ''
               export PATH="${pkgs.lib.makeBinPath (with pkgs; [ claude-code curl jq coreutils bash ])}:$PATH"
               export AGENT_SYSTEM_PROMPT=${pkgs.lib.escapeShellArg agent.system-prompt}
+              mkdir -p "$HOME/.claude"
               exec ${telegramTransport}
             '';
 
