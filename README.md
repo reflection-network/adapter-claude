@@ -1,0 +1,67 @@
+# adapter-claude
+
+Adapter that translates Reflection agent config into a Claude Code CLI backend with Telegram transport.
+
+## What it does
+
+adapter-claude wraps agent.nix to produce Docker images that run agents on the Claude Code CLI. It adds Telegram bot integration — the agent receives messages via long-polling and responds using `claude -p`. Sessions are persisted per chat, so the agent remembers conversation context.
+
+## Usage
+
+A capsule imports adapter-claude instead of agent-nix:
+
+```nix
+{
+  inputs.adapter-claude.url = "github:reflection-network/adapter-claude";
+
+  outputs = { self, adapter-claude }:
+    adapter-claude.lib.mkAgent {
+      agent = {
+        name = "Ada";
+        system-prompt = "You are Ada, a helpful assistant.";
+      };
+    };
+}
+```
+
+Build and run:
+
+```bash
+nix build .#docker
+docker load < result
+docker run --rm \
+  -e TELEGRAM_BOT_TOKEN=<token> \
+  -v ~/.claude/.credentials.json:/home/agent/.claude/.credentials.json \
+  ada:latest
+```
+
+## Configuration
+
+| Variable | Source | Description |
+|----------|--------|-------------|
+| `TELEGRAM_BOT_TOKEN` | Runtime (`-e`) | Bot token from [@BotFather](https://t.me/BotFather) |
+| `AGENT_SYSTEM_PROMPT` | Baked at build time | System prompt passed to `claude -p` |
+| Claude credentials | Volume mount | `~/.claude/.credentials.json` mounted into container |
+
+## Architecture
+
+```
+Capsule flake.nix
+  └─ adapter-claude.lib.mkAgent { agent config }
+       ├─ agent-nix.lib.mkAgent (validation + devShell)
+       └─ Docker image
+            ├─ claude-code, curl, jq, bash, coreutils, cacert
+            ├─ entrypoint → sets PATH + AGENT_SYSTEM_PROMPT
+            └─ telegram-transport.sh
+                 ├─ Long-polls Telegram getUpdates API
+                 ├─ Routes messages to claude -p
+                 ├─ Manages per-chat sessions (UUID files in ~/sessions/)
+                 └─ /new and /start commands reset session
+```
+
+The container runs as non-root (UID 1000). Sessions survive across messages but not across container restarts. The system prompt is baked into the entrypoint at build time — the only runtime secret is `TELEGRAM_BOT_TOKEN`.
+
+## Documentation
+
+- [Adapters](https://docs.reflection.network/adapters) — the adapter pattern and how to use adapter-claude
+- [Getting started](https://docs.reflection.network/getting-started) — create a capsule to use with this adapter
