@@ -35,6 +35,22 @@ docker run --rm \
   ada:latest
 ```
 
+## Schema support
+
+Which agent.nix fields this adapter uses:
+
+| Field | Supported | Notes |
+|-------|-----------|-------|
+| `name` | Yes | Used as Docker image name and in shell greeting |
+| `system-prompt` | Yes | Passed to `claude -p` as the system prompt |
+| `provider` | No | Always uses Claude Code CLI |
+| `model` | No | Uses whatever model Claude Code CLI defaults to |
+| `transports.telegram.enable` | No | Telegram is always enabled |
+| `transports.telegram.allowed-users` | No | All users can message the bot |
+| `transports.telegram.mention-only` | No | Bot responds to all messages |
+
+Fields marked "No" are silently ignored — they don't cause errors, they just have no effect.
+
 ## Configuration
 
 | Variable | Source | Description |
