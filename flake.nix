@@ -21,6 +21,8 @@
                 builtins.elem (nixpkgs.lib.getName pkg) [ "claude-code" ];
             };
 
+            web = base.web.${system};
+
             telegramTransport = pkgs.writeShellScript "telegram-transport"
               (builtins.readFile ./telegram-transport.sh);
 
@@ -28,6 +30,7 @@
               export PATH="${pkgs.lib.makeBinPath (with pkgs; [ claude-code curl jq coreutils bash ])}:$PATH"
               export AGENT_SYSTEM_PROMPT=${pkgs.lib.escapeShellArg agent.system-prompt}
               mkdir -p "$HOME/.claude"
+              ${web.startCmd}
               exec ${telegramTransport}
             '';
 
@@ -43,16 +46,16 @@
               (pkgs.lib.toLower agent.name);
           in
           {
-            devShells = base.${system}.devShells or {};
+            devShells = base.devShells.${system} or {};
 
             packages.docker = pkgs.dockerTools.buildLayeredImage {
               name = imageName;
               tag = "latest";
-              contents = with pkgs; [
+              contents = (with pkgs; [
                 bash coreutils claude-code curl jq cacert etcFiles
-              ];
+              ]) ++ web.packages;
               fakeRootCommands = ''
-                mkdir -p home/agent/.claude tmp
+                mkdir -p home/agent/.claude tmp srv/www
                 chmod 1777 tmp
                 chown -R 1000:1000 home/agent
               '';
@@ -64,6 +67,7 @@
                 ];
                 WorkingDir = "/home/agent";
                 Entrypoint = [ "${entrypoint}" ];
+                ExposedPorts = { "${toString web.port}/tcp" = {}; };
               };
             };
           }

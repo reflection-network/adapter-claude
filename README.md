@@ -31,9 +31,12 @@ nix build .#docker
 docker load < result
 docker run --rm \
   -e TELEGRAM_BOT_TOKEN=<token> \
+  -p 8080:8080 \
   -v ~/.claude/.credentials.json:/home/agent/.claude/.credentials.json \
   ada:latest
 ```
+
+The container exposes port 8080 — an nginx web server serving a static identity page at `/`. This comes from agent.nix; the adapter doesn't add any proxy rules (Telegram transport is outbound-only).
 
 ## Schema support
 
@@ -64,10 +67,11 @@ Fields marked "No" are silently ignored — they don't cause errors, they just h
 ```
 Capsule flake.nix
   └─ adapter-claude.lib.mkAgent { agent config }
-       ├─ agent-nix.lib.mkAgent (validation + devShell)
+       ├─ agent-nix.lib.mkAgent (validation + devShell + web)
        └─ Docker image
             ├─ claude-code, curl, jq, bash, coreutils, cacert
-            ├─ entrypoint → sets PATH + AGENT_SYSTEM_PROMPT
+            ├─ nginx + static page (from agent.nix web output)
+            ├─ entrypoint → starts nginx, sets PATH + AGENT_SYSTEM_PROMPT
             └─ telegram-transport.sh
                  ├─ Long-polls Telegram getUpdates API
                  ├─ Routes messages to claude -p
@@ -75,7 +79,7 @@ Capsule flake.nix
                  └─ /new and /start commands reset session
 ```
 
-The container runs as non-root (UID 1000). Sessions survive across messages but not across container restarts. The system prompt is baked into the entrypoint at build time — the only runtime secret is `TELEGRAM_BOT_TOKEN`.
+The container runs as non-root (UID 1000). nginx runs as a background process started before the Telegram transport. Sessions survive across messages but not across container restarts. The system prompt is baked into the entrypoint at build time — the only runtime secret is `TELEGRAM_BOT_TOKEN`.
 
 ## Documentation
 
